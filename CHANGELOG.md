@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `init()` no longer throws `HTMLElement is not defined` in server rendering (e.g. Next.js).
+- An answer of the API that is not a JSON-RPC response (rate limit, error page of a proxy) is now
+  thrown as `Trustline: Failed to …: HTTP <status>, <reason>` by every method. Before, `validate()`
+  could return it as if it were a decision, or throw an unrelated `TypeError` or `SyntaxError`.
+
 ## [1.3.0] - 2026-11-10
 
 ### Changed

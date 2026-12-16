@@ -293,6 +293,46 @@ describe('validate', () => {
   });
 });
 
+describe('when the API does not answer with a JSON-RPC response', () => {
+  const opened = () => Response.json({ jsonrpc: '2.0', id: 1, result: { success: true, sessionId: 'sess-1' } });
+  const answers: [string, () => Response, string][] = [
+    ['a rate limit', () => Response.json({ message: 'Too many requests' }, { status: 429 }), 'HTTP 429, Too many requests'],
+    ['an error given as text', () => Response.json({ error: 'Internal Server Error' }, { status: 500 }), 'HTTP 500, Internal Server Error'],
+    ['an HTML error page', () => new Response('<html>Bad Gateway</html>', { status: 502 }), 'HTTP 502, not a JSON-RPC response'],
+    ['an empty answer', () => new Response(null, { status: 204 }), 'HTTP 204, not a JSON-RPC response'],
+  ];
+  const configure = (sdk: Sdk) =>
+    sdk.configurePolicy({ ...web3, signerAddress: web3.senderAddress, policyType: 'IPLocationPolicy', customization: {} }, async () => '0xsig');
+
+  describe.each(answers)('%s', (_name, answer, reason) => {
+    it.each([
+      ['validate, opening the session', 'Failed to open session', [], (sdk: Sdk) => sdk.validate(web3)],
+      ['validate, with the session open', 'Failed to validate', [opened], (sdk: Sdk) => sdk.validate(web3)],
+      ['fetchPolicy', 'Failed to fetch policy', [], (sdk: Sdk) => sdk.fetchPolicy(web3)],
+      ['fetchDefaultPolicy', 'Failed to fetch default policy', [], (sdk: Sdk) => sdk.fetchDefaultPolicy(web3)],
+      ['configurePolicy', 'Failed to configure policy', [], configure],
+    ] as [string, string, (() => Response)[], (sdk: Sdk) => Promise<unknown>][])('is an error in %s', async (_call, step, before, call) => {
+      const sdk = await initSdk();
+      for (const first of before) fetchMock.mockResolvedValueOnce(first());
+      fetchMock.mockResolvedValueOnce(answer());
+      await expect(call(sdk)).rejects.toThrow(new Error(`Trustline: ${step}: ${reason}`));
+    });
+  });
+
+  it('wraps network failures of the validation', async () => {
+    const sdk = await initSdk();
+    fetchMock.mockResolvedValueOnce(opened()).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(sdk.validate(web3)).rejects.toThrow('Trustline: Failed to validate: Failed to fetch');
+  });
+
+  it('still returns a JSON-RPC error of the validation, whatever the HTTP status', async () => {
+    const sdk = await initSdk();
+    const refused = { jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Unknown session' } };
+    fetchMock.mockResolvedValueOnce(opened()).mockResolvedValueOnce(Response.json(refused, { status: 400 }));
+    await expect(sdk.validate(web3)).resolves.toEqual(refused);
+  });
+});
+
 describe('validate with interactive authentication', () => {
   const approved = { jsonrpc: '2.0', id: 1, result: { status: 'approved' } };
 

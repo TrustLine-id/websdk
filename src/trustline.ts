@@ -23,6 +23,21 @@ const DEFAULT_API_URL = 'https://api.trustline.id/api/v0';
 const AUTH_URL = 'https://auth.trustline.id';
 //const AUTH_URL = 'http://localhost:3000';
 
+/**
+ * Read the JSON-RPC response of the API
+ *
+ * @throws {Error} If the answer is anything else, e.g. a rate limit or the error page of a proxy:
+ *                 callers rely on `result` or `error`
+ */
+async function readResponse(res: Response): Promise<any> {
+  const body = await res.json().catch(() => null); // null: not JSON
+  if (body?.result === undefined && typeof body?.error !== 'object') {
+    const reason = body?.message ?? body?.error ?? 'not a JSON-RPC response';
+    throw new Error(`HTTP ${res.status}, ${reason}`);
+  }
+  return body;
+}
+
 class TrustlineSDK {
   private clientId: string | null = null;
   private loginUri?: string;
@@ -51,7 +66,8 @@ class TrustlineSDK {
    * ```
    */
   init(optionsOrElement: TrustlineInitOptions | HTMLElement) {
-    if (optionsOrElement instanceof HTMLElement) {
+    // Not `instanceof HTMLElement`, which does not exist in server rendering
+    if ('getAttribute' in optionsOrElement) {
       const el = optionsOrElement;
       this.clientId = el.getAttribute('data-client_id');
       this.loginUri = el.getAttribute('data-login_uri') || undefined;
@@ -108,7 +124,7 @@ class TrustlineSDK {
         },
         body: JSON.stringify(body),
       });
-      return await res.json();
+      return await readResponse(res);
     } catch (error) {
       throw new Error(`Trustline: Failed to open session: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -317,8 +333,8 @@ class TrustlineSDK {
    * 
    * @param params Transaction or action parameters (Web3 or Web2)
    * @param jwt Optional JWT token (if provided, skips authentication popup)
-   * @returns Promise resolving to validation response
-   * @throws {Error} If SDK is not initialized or if validation fails
+   * @returns Promise resolving to validation response: the decision, or the JSON-RPC error of the API
+   * @throws {Error} If SDK is not initialized, or if no such response could be obtained
    * 
    * @example
    * ```typescript
@@ -428,15 +444,19 @@ class TrustlineSDK {
       id: 1,
     };
     
-    const res = await fetch(this.apiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(jwtToken && { 'Authorization': `Bearer ${jwtToken}` })
-      },
-      body: JSON.stringify(body),
-    });
-    return res.json();
+    try {
+      const res = await fetch(this.apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(jwtToken && { 'Authorization': `Bearer ${jwtToken}` })
+        },
+        body: JSON.stringify(body),
+      });
+      return await readResponse(res);
+    } catch (error) {
+      throw new Error(`Trustline: Failed to validate: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**
@@ -647,7 +667,7 @@ class TrustlineSDK {
         body: JSON.stringify(requestBody)
       });
 
-      return await res.json();
+      return await readResponse(res);
     } catch (error) {
       throw new Error(`Trustline: Failed to configure policy: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -746,7 +766,7 @@ class TrustlineSDK {
         body: JSON.stringify(requestBody)
       });
 
-      return await res.json();
+      return await readResponse(res);
     } catch (error) {
       throw new Error(`Trustline: Failed to fetch policy: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -833,7 +853,7 @@ class TrustlineSDK {
         body: JSON.stringify(requestBody)
       });
 
-      return await res.json();
+      return await readResponse(res);
     } catch (error) {
       throw new Error(`Trustline: Failed to fetch default policy: ${error instanceof Error ? error.message : String(error)}`);
     }

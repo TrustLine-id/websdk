@@ -159,6 +159,8 @@ Validate a Web3 transaction or Web2 action. This method:
 - `TrustlineApprovalRequiredResponse` - Additional approval needed
 - `TrustlineErrorResponse` - Error occurred
 
+The promise rejects when there is no such response: session refused, authentication cancelled, network failure, or an HTTP error such as a rate limit (`Trustline: Failed to validate: HTTP 429, Too many requests`).
+
 Approved payload shape (SDK typically exposes it under `response.result`):
 
 ```typescript
