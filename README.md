@@ -24,12 +24,25 @@ npm install @trustline.id/websdk
 
 ## Quick Start
 
+### Before you start
+
+1. Register your contract on the [Onboarding Portal](https://onboarding.trustline.id): its network,
+   its address, its Validation Engine, and the policies mapped to its functions. Until then,
+   `validate()` refuses it (`Contract address … is not registered on chain …`).
+2. Copy the **client id** of your Onboarding Portal account: it is the `clientId` of `trustline.init`,
+   one for the account, whatever the number of dApps and contracts it registers.
+
+When the action is approved, `validate()` is what publishes the proof on chain. Call it right before
+the on-chain transaction, with the same sender, contract, amount, function and arguments: the contract
+accepts only a call that matches an approved validation, and otherwise reverts (on Stellar,
+`Error(Contract, #5)`, `NotApproved`).
+
 ### React / Next.js / Vue / Angular
 
 ```typescript
 import { trustline } from '@trustline.id/websdk';
 
-// Initialize the SDK
+// Initialize the SDK with the client id of your Onboarding Portal account
 trustline.init({
   clientId: 'YOUR_TRUSTLINE_CLIENT_ID',
   loginUri: 'https://yourapp.com/auth/trustline/callback', // optional
@@ -103,7 +116,7 @@ const response2 = await trustline.validate({
 
 ### `trustline.init(options | HTMLElement)`
 
-Initialize the SDK with your client ID.
+Initialize the SDK with your client ID, the one of your [Onboarding Portal](https://onboarding.trustline.id) account.
 
 **Parameters:**
 - `options`: `{ clientId: string, loginUri?: string }`

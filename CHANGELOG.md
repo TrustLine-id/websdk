@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thrown as `Trustline: Failed to …: HTTP <status>, <reason>` by every method. Before, `validate()`
   could return it as if it were a decision, or throw an unrelated `TypeError` or `SyntaxError`.
 
+### Documentation
+
+- README: register the contract and get the client id on the Onboarding Portal before calling
+  `validate()`, and call it right before the on-chain transaction, with the same arguments.
+
 ## [1.3.0] - 2026-11-10
 
 ### Changed
